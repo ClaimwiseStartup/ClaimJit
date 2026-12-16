@@ -1,24 +1,18 @@
 # ClaimJit (Prevo)
 
-Read `HANDOFF.md` first: it says what the app does, where it's deployed, current state, decisions, known bugs and next steps.
+## Rules
 
-## Keep HANDOFF.md current
+1. **Read `PREVO_BRIEF.md` at the start of every session**, before doing anything else. If it doesn't exist yet, say so and carry on.
+2. **Never edit `PREVO_BRIEF.md`.** It belongs to the owner. Don't change, move, rename or delete it, even if it looks wrong or out of date. If something in it seems wrong, tell the owner instead.
+3. **Update `HANDOFF.md` after any change to the app**, as part of the same piece of work, before calling the task done. That includes code, content, design, rules, data, config, deploys and dependencies, and a bug found or fixed.
 
-After any major change, update `HANDOFF.md` in the same piece of work, before calling the task done. A major change is any of these:
+Then read `HANDOFF.md`: it says what the app does, where it's deployed, current state, decisions, known bugs and next steps.
 
-- a new or removed feature or page section
-- a change to how claims are checked or fixed (rules, payer policies, auto-fix, parser)
-- a deploy, hosting, environment-variable or dependency change
-- a bug fixed or found
-- a decision with a reason worth remembering
-
-What to update:
+## How to update HANDOFF.md
 
 - Bump the "Last updated" date.
 - Fix any section the change makes wrong (Current state, Key decisions, Known bugs, Next steps).
 - Refresh "Last 5 changes" from `git log -5` so it always lists the five newest commits.
-
-Copy edits and small styling tweaks don't need an update.
 
 ## Working with the owner
 
