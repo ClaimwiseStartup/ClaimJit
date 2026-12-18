@@ -1,53 +1,68 @@
-# ClaimJit
+# ClaimJit (Prevo)
 
-**Intelligent medical claims validation and auto-correction engine** that uses AI-powered clinical note parsing and rule-based policy enforcement to detect and fix billing compliance issues before claims are submitted.
+Checks medical claims for problems **before** a practice submits them, so they don't get denied. "ClaimJit" is the code name; customers see **Prevo**.
 
-ClaimJit reduces claim denials by automatically validating claims against general billing rules and payer-specific policies, extracting billing codes from unstructured clinical notes, and auto-correcting fixable issues like missing modifiers. What would take hours of manual review now happens in seconds.
+Two ways in:
 
-## Stack
+1. **Check a claim** (`/check` on the website, `POST /validate` on the API): enter a CMS-1500-style claim and get every problem tied to the exact field and CMS-1500 box, with a fix and the rule's source.
+2. **Note to codes** (the demo on the home page, `POST /analyze`): paste a clinical note; Claude reads it into codes, then the same validator checks them and safe modifier fixes are applied automatically.
 
-- **Language:** Python
-- **Framework / Runtime:** FastAPI (backend API), Python scripts (rules engine)
-- **Notable libraries:** 
-  - [Anthropic Claude API](https://www.anthropic.com/) — LLM-powered clinical note parsing
-  - [Pydantic](https://docs.pydantic.dev/) — request validation and type safety
-  - [FastAPI](https://fastapi.tiangolo.com/) — high-performance async web framework
+AI only reads notes. Every decision about a claim is made by deterministic code and data you can audit.
 
-## How it's organized
+## What gets checked
 
-ClaimJit/ main.py Entry point with test cases for denial rules and payer policies parser.py Claude-based clinical note parser; extracts CPT, ICD-10, modifiers rules_engine.py General denial-prevention rules (bundling, modifiers, diagnosis validity) payer_rules.py Payer-specific policy checker (BlueCross, Medicare, United)
+| Area | Check | Source |
+|---|---|---|
+| Billing / rendering NPI (33a, 24J) | 10 digits + Luhn check digit | CMS NPI check-digit spec |
+| Tax ID (25) | EIN or SSN format | CMS-1500 |
+| Member ID (1a) | Present; Medicare MBI format for Medicare | CMS MBI spec |
+| Diagnoses (21) | Real, billable ICD-10-CM code for the date of service's fiscal year; duplicates; unused | CDC/NCHS FY2026 + FY2027 files |
+| Procedure codes (24D) | CPT format (CPT content is AMA-licensed); HCPCS Level II exists and is active on the date | CMS HCPCS Oct 2026 file |
+| Modifiers (24D) | Up to 4, real CPT/HCPCS modifiers, active, no duplicates | CMS HCPCS file |
+| Place of service (24B) | Real CMS code | CMS POS code set |
+| Pointers, charges, units, dates, totals | Point to a real diagnosis, > 0, valid dates, box 28 matches | CMS-1500 |
+| Payer rules | Modifier pairing, bundling, coverage, prior auth, telehealth, visit limits, ABN | `data/payer_rules.json` |
 
-backend/ main.py FastAPI server with /analyze endpoint; orchestrates parsing and checking requirements.txt (empty; dependencies to be added)
+## Layout
 
-data/ denial_rules.json Rule definitions for R001–R005 (modifier -25, diagnosis support, coverage) payer_policies.json Payer-specific policies for BlueCross, Medicare, United
+```
+backend/main.py          API: /validate, /analyze, /payers, /health
+backend/ratelimit.py     Per-visitor rate limits
+settings.py              Reads and checks environment settings at startup
+parser.py                Claude reads a note into codes (structured output)
+claim_validator/         The validator: fields.py (form checks), rules.py (payer rules engine),
+                         codesets.py (official code lists), engine.py (runs it all)
+data/payer_rules.json    Payer rules as data (add a payer or rule here)
+data/codesets/           Official code sets, built by scripts/build_codesets.py
+tests/                   pytest suite
+frontend/                Next.js website (marketing site + /check)
+```
 
-
-**How it fits together:**
-
-1. **Clinical note parsing** — `parser.py` sends unstructured clinical text to Claude and extracts structured billing codes (CPT, ICD-10, modifiers).
-2. **Claims validation** — `rules_engine.py` applies five denial-prevention rules (R001–R005) checking for missing modifiers, bundled codes, and coverage gaps.
-3. **Payer policy enforcement** — `payer_rules.py` applies payer-specific constraints from `payer_policies.json` (e.g., BlueCross modifier -59, Medicare coverage gaps).
-4. **Auto-fixing** — `backend/main.py` auto-corrects fixable issues (missing modifiers) and flags items requiring human action (prior auth, coverage decisions).
-5. **Result reporting** — Claims are returned with corrected codes, human-action flags, and a ready-to-submit status.
-
-## How to run it
-
-### Local testing (scripts)
+## Run it locally
 
 ```bash
-# Run test cases against denial rules and payer policies
-python main.py
+# API
+cp .env.example .env.local          # add your ANTHROPIC_API_KEY, or set NOTE_PARSING_ENABLED=false
+pip install -r requirements-dev.txt
+uvicorn backend.main:app --reload   # http://127.0.0.1:8000
+pytest                              # run the tests
+python main.py                      # print checks for two sample claims
 
-This runs three test claims and demonstrates:
+# Website
+cd frontend
+cp .env.example .env.local          # NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
+npm install && npm run dev          # http://localhost:3000/check
+```
 
-Claims that fail validation (missing modifier -25)
-Claims that pass validation
-Clinical note parsing and full validation pipeline
+Secrets live only in `.env.local` (gitignored) or the host's environment settings, never in code. The website only knows the API's public address.
 
-## Try asking
+## Updating code sets
 
-How does the parser extract codes from clinical notes? — See parser.py and the Claude prompt; it uses the Anthropic Haiku model to convert unstructured text into structured JSON billing codes.
-What happens when a claim fails the bundling check? — Rule R004 in rules_engine.py detects bundled code pairs (e.g., 99213 + 99212 on same date) and flags them as severity: HIGH; the fix removes the lower-level code.
-Can I add new payer policies? — Yes. Add a new payer object to data/payer_policies.json with policies matching the schema (affected_cpt, required_modifier, covered, requires_auth, etc.). The checker in payer_rules.py will apply them.
-What claims are auto-fixed vs. human-reviewed? — Auto-fixed: missing modifiers (-25, -59, -95). Human-reviewed: prior auth required, non-covered services, diagnosis-code mismatches (see backend/main.py:auto_fix_claim()).
-Is the Anthropic API key safe? — No. The key is hardcoded in parser.py. Move it to environment variables or a secrets manager before deploying.
+Download the new files from CDC (ICD-10-CM, every October) or CMS (HCPCS, quarterly), then:
+
+```bash
+python scripts/build_codesets.py icd10cm 2028 path/to/icd10cm-codes-2028.txt
+python scripts/build_codesets.py hcpcs 2027-01 path/to/HCPC2027_JAN_ANWEB_....txt
+```
+
+and update `HCPCS_RELEASE` in `claim_validator/codesets.py`.
