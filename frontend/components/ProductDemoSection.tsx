@@ -4,8 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import SectionHeader from "./SectionHeader";
 import Mark from "./Mark";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+import { API_URL, UNREACHABLE, errorMessage } from "../lib/api";
 const ease = [0.22, 1, 0.36, 1] as const;
 
 // Must match the payer names the backend expects
@@ -75,12 +74,12 @@ export default function ProductDemoSection() {
           date_of_service: new Date().toISOString().split("T")[0],
         }),
       });
-      if (!res.ok) throw new Error(`The analyzer returned an error (${res.status}).`);
+      if (!res.ok) throw new Error(await errorMessage(res));
       setResult(await res.json());
     } catch (e) {
       setError(
         e instanceof TypeError
-          ? "Couldn't reach the analyzer. Make sure the backend is running."
+          ? UNREACHABLE
           : e instanceof Error
           ? e.message
           : "Something went wrong."
@@ -176,7 +175,7 @@ export default function ProductDemoSection() {
                   rows={11}
                   className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white/90 text-sm placeholder:text-white/20 focus:outline-none focus:border-[#0F766E]/50 resize-none font-mono leading-relaxed"
                 />
-                <p className="mt-2 text-[11px] text-white/30">Demo only. Don't paste real patient identifiers.</p>
+                <p className="mt-2 text-[11px] text-white/30">Demo only. Don&rsquo;t paste real patient identifiers.</p>
               </div>
 
               <div>

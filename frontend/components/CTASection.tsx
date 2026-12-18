@@ -44,7 +44,7 @@ export default function CTASection() {
             transition={{ duration: 0.9, delay: 0.15, ease }}
             className="lg:col-span-5 text-[18px] leading-relaxed text-white/70"
           >
-            A free claim audit. Send a week of de-identified notes and we'll return every claim that would
+            A free claim audit. Send a week of de-identified notes and we&rsquo;ll return every claim that would
             have been denied, why, and the corrected version. No setup, no contract.
           </motion.p>
           <motion.div
