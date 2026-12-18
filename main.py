@@ -1,87 +1,39 @@
-import json
-from rules_engine import load_rules, check_claim, print_report
-from parser import parse_clinical_note
-from payer_rules import load_payer_policies, check_payer_policies
+"""Quick local demo: check two sample claims and print the issues.
 
-payer_policies = load_payer_policies()
+    python main.py
 
-rules = load_rules()
-
-# Test claim 1 - missing modifier -25 (should flag)
-claim1 = {
-    "cpt_codes": ["99213", "20610"],
-    "icd10_codes": ["M79.3"],
-    "modifiers": [],
-    "payer": "BlueCross",
-    "date_of_service": "2026-08-01"
-}
-
-# Test claim 2 - clean claim (should pass)
-claim2 = {
-    "cpt_codes": ["99213", "20610"],
-    "icd10_codes": ["M79.3"],
-    "modifiers": ["25"],
-    "payer": "BlueCross",
-    "date_of_service": "2026-08-01"
-}
-
-# Test claim 3 - Medicare non-covered service (should flag)
-claim3 = {
-    "cpt_codes": ["99211"],
-    "icd10_codes": ["Z00.00"],
-    "modifiers": [],
-    "payer": "Medicare",
-    "date_of_service": "2026-08-01"
-}
-
-for claim in [claim1, claim2, claim3]:
-    flags = check_claim(claim, rules)
-    print_report(claim, flags)
-    
-from parser import parse_clinical_note
-
-# Test with a fake doctor note
-note = """
-Patient is a 45-year-old male presenting with right knee pain.
-Examination shows moderate effusion. Performed aspiration and 
-injection of the right knee joint with corticosteroid.
-Also addressed elevated blood pressure during the visit.
+Runs without an API key. The automated tests live in tests/ (run `pytest`).
 """
+from claim_validator import Claim, validate_claim
 
-print("\n" + "="*60)
-print("CLINICAL NOTE PARSER TEST")
-print("="*60)
-print("Input note:", note)
-
-extracted = parse_clinical_note(note)
-print("Extracted codes:", json.dumps(extracted, indent=2))
-
-flags = check_claim({
-    "cpt_codes": extracted["cpt_codes"],
-    "icd10_codes": extracted["icd10_codes"],
-    "modifiers": extracted["modifiers"],
+BASE = {
     "payer": "BlueCross",
-    "date_of_service": "2026-08-01"
-}, rules)
+    "patient": {"first_name": "Jane", "last_name": "Sample", "date_of_birth": "1975-03-14", "sex": "F"},
+    "insured": {"member_id": "XYZ123456789"},
+    "billing_provider": {"name": "Sample Family Practice", "npi": "1234567893", "tax_id": "12-3456789", "tax_id_type": "EIN"},
+    "diagnosis_codes": ["M17.11", "I10"],
+}
 
-payer_flags = check_payer_policies({
-    "cpt_codes": extracted["cpt_codes"],
-    "icd10_codes": extracted["icd10_codes"],
-    "modifiers": extracted["modifiers"],
-    "payer": "BlueCross",
-    "date_of_service": "2026-08-01"
-}, payer_policies)
+clean = Claim(**BASE, lines=[
+    {"date_from": "2026-12-01", "place_of_service": "11", "procedure_code": "99213", "modifiers": ["25"],
+     "diagnosis_pointers": ["A", "B"], "charge": 150.00, "units": 1},
+    {"date_from": "2026-12-01", "place_of_service": "11", "procedure_code": "20610",
+     "diagnosis_pointers": ["A"], "charge": 220.00, "units": 1},
+])
 
-all_flags = flags + payer_flags
-print(f"\nTotal issues found (general + payer-specific): {len(all_flags)}")
-for f in payer_flags:
-    print(f"  [{f['type']}] {f['policy_id']}: {f['issue']}")
-    print(f"  Fix: {f['fix']}\n")
+flawed = Claim(**{**BASE, "diagnosis_codes": ["M17.1", "I10"]}, lines=[
+    {"date_from": "2026-12-01", "place_of_service": "11", "procedure_code": "99213",
+     "diagnosis_pointers": ["A", "B"], "charge": 150.00, "units": 1},
+    {"date_from": "2026-12-01", "place_of_service": "11", "procedure_code": "20610", "modifiers": ["ZZ"],
+     "diagnosis_pointers": ["C"], "charge": 220.00, "units": 0},
+])
 
-print_report({
-    "cpt_codes": extracted["cpt_codes"],
-    "icd10_codes": extracted["icd10_codes"],
-    "modifiers": extracted["modifiers"],
-    "payer": "BlueCross",
-    "date_of_service": "2026-08-01"
-}, flags)
+for name, claim in (("Clean claim", clean), ("Flawed claim", flawed)):
+    result = validate_claim(claim)
+    print("=" * 70)
+    print(f"{name}: {'READY TO SUBMIT' if result.ready_to_submit else 'NEEDS FIXES'}  ({result.summary})")
+    for i in result.issues:
+        print(f"  [{i.severity.upper():7}] box {i.box or '-':>3}  {i.field}")
+        print(f"            {i.message}")
+        print(f"            Fix: {i.fix}")
+print("=" * 70)

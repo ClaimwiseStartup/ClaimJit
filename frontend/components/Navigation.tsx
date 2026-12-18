@@ -9,6 +9,7 @@ const navLinks = [
   { label: "Calculator", href: "#calculator" },
   { label: "Code guide", href: "#code-guide" },
   { label: "Demo", href: "#demo" },
+  { label: "Check a claim", href: "/check" },
 ];
 
 export function Logo({ light = false }: { light?: boolean }) {

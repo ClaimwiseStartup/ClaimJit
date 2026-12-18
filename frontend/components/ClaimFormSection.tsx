@@ -265,8 +265,16 @@ export default function ClaimFormSection() {
             </div>
           </div>
           <p className="mt-4 text-center font-mono text-[11px] text-[#94A3B8]">
-            Illustrative, de-identified claim. Teal marks are Prevo's corrections. <span className="lg:hidden">Scroll the form →</span>
+            Illustrative, de-identified claim. Teal marks are Prevo&rsquo;s corrections. <span className="lg:hidden">Scroll the form →</span>
           </p>
+          <div className="mt-6 text-center">
+            <a
+              href="/check"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#0B1220] text-white text-[14px] font-medium hover:bg-[#1E293B]"
+            >
+              Check your own claim →
+            </a>
+          </div>
         </motion.div>
       </div>
     </section>

@@ -1,0 +1,2 @@
+# Render may install from here if its root directory is backend/. Keep one list.
+-r ../requirements.txt

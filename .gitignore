@@ -1,9 +1,16 @@
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
+
+# Secrets: only the .example templates are committed.
 .env
-.env.local
+.env.*
+!.env.example
+frontend/.env*
+!frontend/.env.example
+
 node_modules/
-.DS_Store
 frontend/node_modules/
 frontend/.next/
-.env
+.DS_Store
